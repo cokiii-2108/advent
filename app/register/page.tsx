@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   ArrowRight,
@@ -13,16 +14,62 @@ import {
   EyeOff,
   Heart,
 } from "lucide-react";
+import { createClient } from "@/lib/supabase/client";
 
 export default function RegisterPage() {
+  const router = useRouter();
+
   const [showPassword, setShowPassword] = useState(false);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
 
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    alert("El registro real se habilitará al conectar Supabase.");
+
+    setError("");
+    setSuccess("");
+    setLoading(true);
+
+    try {
+      const supabase = createClient();
+
+      const { data, error } = await supabase.auth.signUp({
+        email: email.trim(),
+        password,
+        options: {
+          data: {
+            name: name.trim(),
+          },
+          emailRedirectTo: `${window.location.origin}/login`,
+        },
+      });
+
+      if (error) {
+        throw error;
+      }
+
+      if (data.session) {
+        router.replace("/dashboard");
+        router.refresh();
+        return;
+      }
+
+      setSuccess(
+        "¡Tu cuenta fue creada! Revisá tu correo electrónico para confirmar tu dirección antes de iniciar sesión.",
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "No pudimos crear tu cuenta. Intentá nuevamente.",
+      );
+    } finally {
+      setLoading(false);
+    }
   }
 
   return (
@@ -62,6 +109,7 @@ export default function RegisterPage() {
               value={name}
               onChange={(e) => setName(e.target.value)}
               required
+              autoComplete="name"
             />
           </div>
 
@@ -75,6 +123,7 @@ export default function RegisterPage() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
+              autoComplete="email"
             />
           </div>
 
@@ -89,6 +138,7 @@ export default function RegisterPage() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
+              autoComplete="new-password"
             />
             <button
               type="button"
@@ -102,8 +152,26 @@ export default function RegisterPage() {
             </button>
           </div>
 
-          <button type="submit" className="auth-submit">
-            Crear mi cuenta <ArrowRight size={17} />
+          {error && (
+            <p role="alert" className="auth-message auth-error">
+              {error}
+            </p>
+          )}
+
+          {success && (
+            <p role="status" className="auth-message auth-success">
+              {success}
+            </p>
+          )}
+
+          <button type="submit" className="auth-submit" disabled={loading}>
+            {loading ? (
+              "Creando cuenta..."
+            ) : (
+              <>
+                Crear mi cuenta <ArrowRight size={17} />
+              </>
+            )}
           </button>
         </form>
 

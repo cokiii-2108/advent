@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   ArrowRight,
@@ -11,15 +12,46 @@ import {
   Eye,
   EyeOff,
 } from "lucide-react";
+import { createClient } from "@/lib/supabase/client";
 
 export default function LoginPage() {
+  const router = useRouter();
+
   const [showPassword, setShowPassword] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
 
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    alert("La conexión con Supabase estará disponible en la siguiente etapa.");
+
+    setError("");
+    setLoading(true);
+
+    try {
+      const supabase = createClient();
+
+      const { error } = await supabase.auth.signInWithPassword({
+        email: email.trim(),
+        password,
+      });
+
+      if (error) {
+        throw error;
+      }
+
+      router.replace("/dashboard");
+      router.refresh();
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "No pudimos iniciar sesión. Revisá tus datos e intentá nuevamente.",
+      );
+    } finally {
+      setLoading(false);
+    }
   }
 
   return (
@@ -59,6 +91,7 @@ export default function LoginPage() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
+              autoComplete="email"
             />
           </div>
 
@@ -72,6 +105,7 @@ export default function LoginPage() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
+              autoComplete="current-password"
             />
             <button
               type="button"
@@ -85,8 +119,20 @@ export default function LoginPage() {
             </button>
           </div>
 
-          <button type="submit" className="auth-submit">
-            Iniciar sesión <ArrowRight size={17} />
+          {error && (
+            <p role="alert" className="auth-message auth-error">
+              {error}
+            </p>
+          )}
+
+          <button type="submit" className="auth-submit" disabled={loading}>
+            {loading ? (
+              "Ingresando..."
+            ) : (
+              <>
+                Iniciar sesión <ArrowRight size={17} />
+              </>
+            )}
           </button>
         </form>
 
